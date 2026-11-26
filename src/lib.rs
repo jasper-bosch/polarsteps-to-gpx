@@ -40,7 +40,7 @@ impl Route {
 
         trkseg.points = points;
 
-        Ok(Route { track: trkseg })
+        Ok(Self { track: trkseg })
     }
 }
 
@@ -116,5 +116,124 @@ mod tests {
         let route = Route::new(&input).unwrap();
 
         assert_eq!(timestamps(&route), vec![500_000, 1_000_000]);
+    }
+
+    #[test]
+    fn maps_lon_to_x_and_lat_to_y() {
+        let input = json!({
+            "locations": [{ "lat": 52.37, "lon": 4.89, "time": 1_000_000 }]
+        });
+
+        let route = Route::new(&input).unwrap();
+
+        let point = route.track.points[0].point();
+        assert_eq!(point.x(), 4.89, "longitude should be x");
+        assert_eq!(point.y(), 52.37, "latitude should be y");
+    }
+
+    #[test]
+    fn keeps_coordinates_with_their_timestamp_when_sorting() {
+        let input = json!({
+            "locations": [
+                { "lat": 52.0, "lon": 4.0, "time": 2_000_000 },
+                { "lat": 53.0, "lon": 5.0, "time": 1_000_000 },
+            ]
+        });
+
+        let route = Route::new(&input).unwrap();
+
+        let coords: Vec<(f64, f64)> = route
+            .track
+            .points
+            .iter()
+            .map(|p| (p.point().y(), p.point().x()))
+            .collect();
+        assert_eq!(coords, vec![(53.0, 5.0), (52.0, 4.0)]);
+    }
+
+    #[test]
+    fn sets_only_the_time_on_each_waypoint() {
+        let input = json!({
+            "locations": [{ "lat": 52.0, "lon": 4.0, "time": 1_000_000 }]
+        });
+
+        let route = Route::new(&input).unwrap();
+
+        let mut expected = Waypoint::new(Point::new(4.0, 52.0));
+        expected.time = Some(
+            time::OffsetDateTime::from_unix_timestamp(1_000_000)
+                .unwrap()
+                .into(),
+        );
+        assert_eq!(route.track.points, vec![expected]);
+    }
+
+    fn assert_error_contains(input: &serde_json::Value, needle: &str) {
+        let err = Route::new(input).err().expect("expected an error");
+        let message = format!("{err:#}");
+        assert!(
+            message.contains(needle),
+            "expected {needle:?} in: {message}"
+        );
+    }
+
+    #[test]
+    fn errors_when_longitude_is_missing() {
+        let input = json!({ "locations": [{ "lat": 52.0, "time": 1_000_000 }] });
+
+        assert_error_contains(&input, "longitude");
+    }
+
+    #[test]
+    fn errors_when_latitude_is_missing() {
+        let input = json!({ "locations": [{ "lon": 4.0, "time": 1_000_000 }] });
+
+        assert_error_contains(&input, "latitude");
+    }
+
+    #[test]
+    fn errors_when_time_is_missing() {
+        let input = json!({ "locations": [{ "lat": 52.0, "lon": 4.0 }] });
+
+        assert_error_contains(&input, "time");
+    }
+
+    #[test]
+    fn errors_when_coordinates_are_not_numbers() {
+        let input = json!({
+            "locations": [{ "lat": "52.0", "lon": "4.0", "time": 1_000_000 }]
+        });
+
+        assert!(Route::new(&input).is_err());
+    }
+
+    #[test]
+    fn error_for_unparseable_time_includes_the_value() {
+        let input = json!({
+            "locations": [{ "lat": 52.0, "lon": 4.0, "time": "yesterday" }]
+        });
+
+        assert_error_contains(&input, "yesterday");
+    }
+
+    #[test]
+    fn errors_when_timestamp_is_out_of_range() {
+        let input = json!({
+            "locations": [{ "lat": 52.0, "lon": 4.0, "time": 1e18 }]
+        });
+
+        assert!(Route::new(&input).is_err());
+    }
+
+    #[test]
+    fn one_bad_location_fails_the_whole_route() {
+        let input = json!({
+            "locations": [
+                { "lat": 52.0, "lon": 4.0, "time": 1_000_000 },
+                { "lat": 53.0, "time": 2_000_000 },
+            ]
+        });
+
+        assert!(Route::new(&input).is_err());
     }
 }

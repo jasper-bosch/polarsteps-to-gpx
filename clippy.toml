@@ -1,3 +1,4 @@
+# Panics are a test's failure signal, so the deny-panic lints don't apply there.
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true

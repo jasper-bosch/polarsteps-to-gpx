@@ -10,10 +10,14 @@
 ### Fixed
 
 - Propagate file-read errors so the program exits with a non-zero exit code on failure.
+- Exit with an error when the JSON file has no `locations` array, instead of writing an empty .gpx file.
+- `--help` now describes the `--input` and `--output` arguments.
 
 ### Changed
 
 - Output path is now derived by changing only the extension of the input path.
+- Error messages name the file that couldn't be written and show the full chain of causes.
+- Write the .gpx file through a buffer, which makes writing long tracks faster.
 
 
 ## 0.1.3 - 2026-05-17
