@@ -106,19 +106,32 @@ init:
     cargo install --locked cargo-tarpaulin
     cargo install cargo-unmaintained
 
+# --in-place mutates this checkout, so don't edit while it runs. It reuses the build in target/
+# instead of building every dependency again in a copy, and can't be combined with --jobs.
 # Add --iterate to skip the mutants the previous run already caught or found unviable.
 # Run mutation testing (requires cargo-mutants). Pass files to limit it, e.g. `just mutants --file src/lib.rs`
 [group('dev')]
+[positional-arguments]
 mutants *args:
-    cargo mutants {{args}}
+    cargo mutants --in-place "$@"
 
-# A new file counts once it's `git add`ed.
 # Run mutation testing on just the lines this branch changes from main, committed or not (requires cargo-mutants)
 [group('dev')]
+[positional-arguments]
 mutants-diff *args:
+    just mutants-since main "$@"
+
+# New files count too, staged or not: `git diff` leaves out untracked ones, so each gets a diff
+# of its own (`git diff --no-index` exits with 1 when the files differ, as a new one always does).
+# The options on `git diff` override personal git settings and filename escapes that cargo-mutants can't read.
+# Run mutation testing on just the lines changed since a commit, committed or not (requires cargo-mutants): `just mutants-since HEAD~1` for the last commit, `HEAD` for uncommitted changes only
+[group('dev')]
+[positional-arguments]
+mutants-since rev *args:
     mkdir -p target
-    git diff $(git merge-base main HEAD) > target/mutants.diff
-    cargo mutants --in-diff target/mutants.diff {{args}}
+    git -c core.quotePath=false diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ --merge-base "$1" > target/mutants.diff
+    git ls-files --others --exclude-standard -z | xargs -0 -I{} git -c core.quotePath=false diff --no-ext-diff --no-color --src-prefix=a/ --dst-prefix=b/ --no-index /dev/null {} >> target/mutants.diff || true
+    shift; cargo mutants --in-place --in-diff target/mutants.diff "$@"
 
 # Run the tests
 [group('dev')]
