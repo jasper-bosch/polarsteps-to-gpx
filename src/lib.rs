@@ -24,12 +24,13 @@ impl Route {
             ));
 
             // Polarsteps stores timestamp as a Unix timestamp.
-            #[allow(clippy::cast_possible_truncation)]
             let t = point["time"]
                 .as_f64()
-                .context(format!("Can't parse time as f64: {}", point["time"]))?
-                as i64;
-            let timestamp = time::OffsetDateTime::from_unix_timestamp(t)?;
+                .context(format!("Can't parse time as f64: {}", point["time"]))?;
+            let duration =
+                time::Duration::checked_seconds_f64(t).context("Timestamp out of range")?;
+            let timestamp =
+                time::OffsetDateTime::from_unix_timestamp_nanos(duration.whole_nanoseconds())?;
             new_point.time = Some(timestamp.into());
 
             points.push(new_point);
@@ -103,19 +104,32 @@ mod tests {
 
     #[test]
     fn parses_float_timestamps() {
-        // Polarsteps sometimes stores timestamps as floats (e.g. 1234567890.5).
-        // The fractional part is truncated to i64 — the key requirement is that
-        // parsing succeeds rather than returning an error.
         let input = json!({
             "locations": [
-                { "lat": 52.0, "lon": 4.0, "time": 1_000_000.9 },
-                { "lat": 53.0, "lon": 5.0, "time":   500_000.1 },
+                { "lat": 0.0, "lon": 1.0, "time": 1_000_000.75 },
+                { "lat": 0.0, "lon": 0.0, "time": 1_000_000.25 },
+                { "lat": 0.0, "lon": -1.0, "time": -0.25 },
             ]
         });
 
         let route = Route::new(&input).unwrap();
-
-        assert_eq!(timestamps(&route), vec![500_000, 1_000_000]);
+        let points: Vec<_> = route
+            .track
+            .points
+            .iter()
+            .map(|p| {
+                let timestamp: time::OffsetDateTime = p.time.unwrap().into();
+                (p.point().x(), timestamp.unix_timestamp_nanos())
+            })
+            .collect();
+        assert_eq!(
+            points,
+            vec![
+                (-1.0, -250_000_000),
+                (0.0, 1_000_000_250_000_000),
+                (1.0, 1_000_000_750_000_000)
+            ]
+        );
     }
 
     #[test]
