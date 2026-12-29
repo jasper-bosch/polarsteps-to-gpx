@@ -12,6 +12,7 @@
 - Propagate file-read errors so the program exits with a non-zero exit code on failure.
 - Exit with an error when the JSON file has no `locations` array, instead of writing an empty .gpx file.
 - `--help` now describes the `--input` and `--output` arguments.
+- Keep fractional seconds in timestamps, so points recorded within the same second are sorted correctly. See [#7](https://github.com/jasper-bosch/polarsteps-to-gpx/pull/7).
 
 ### Changed
 
