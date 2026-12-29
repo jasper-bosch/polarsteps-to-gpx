@@ -29,8 +29,9 @@ impl Route {
                 .context(format!("Can't parse time as f64: {}", point["time"]))?;
             let duration =
                 time::Duration::checked_seconds_f64(t).context("Timestamp out of range")?;
-            let timestamp =
-                time::OffsetDateTime::from_unix_timestamp_nanos(duration.whole_nanoseconds())?;
+            // Round to milliseconds: an f64 can't hold a current timestamp to the nanosecond.
+            let millis = (duration.whole_nanoseconds() + 500_000).div_euclid(1_000_000);
+            let timestamp = time::OffsetDateTime::from_unix_timestamp_nanos(millis * 1_000_000)?;
             new_point.time = Some(timestamp.into());
 
             points.push(new_point);
@@ -106,9 +107,12 @@ mod tests {
     fn parses_float_timestamps() {
         let input = json!({
             "locations": [
+                { "lat": 0.0, "lon": 2.0, "time": 1_777_557_266.193 },
                 { "lat": 0.0, "lon": 1.0, "time": 1_000_000.75 },
                 { "lat": 0.0, "lon": 0.0, "time": 1_000_000.25 },
                 { "lat": 0.0, "lon": -1.0, "time": -0.25 },
+                { "lat": 0.0, "lon": -2.0, "time": -1.0006 },
+                { "lat": 0.0, "lon": 3.0, "time": 0.9996 },
             ]
         });
 
@@ -125,9 +129,12 @@ mod tests {
         assert_eq!(
             points,
             vec![
+                (-2.0, -1_001_000_000),
                 (-1.0, -250_000_000),
+                (3.0, 1_000_000_000),
                 (0.0, 1_000_000_250_000_000),
-                (1.0, 1_000_000_750_000_000)
+                (1.0, 1_000_000_750_000_000),
+                (2.0, 1_777_557_266_193_000_000),
             ]
         );
     }
