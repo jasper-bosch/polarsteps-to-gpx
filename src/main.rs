@@ -32,7 +32,7 @@ fn run(args: Args) -> Result<()> {
     let file_contents =
         fs::read_to_string(&args.input).with_context(|| args.input.display().to_string())?;
     let trip = &serde_json::from_str(&file_contents)?;
-    let route = polarsteps_to_gpx::Route::new(trip)?;
+    let route = polarsteps_to_gpx::Route::from_json(trip)?;
     let point_count = route.track.points.len();
     let track = Track {
         segments: vec![route.track],
