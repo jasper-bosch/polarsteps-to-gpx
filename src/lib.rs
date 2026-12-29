@@ -10,7 +10,7 @@ impl Route {
     /// # Errors
     /// - If the JSON has no `locations` array.
     /// - If latitude, longitude, or time cannot be parsed from the JSON.
-    pub fn new(json: &serde_json::Value) -> Result<Self> {
+    pub fn from_json(json: &serde_json::Value) -> Result<Self> {
         let mut trkseg = TrackSegment::new();
         let locations = json["locations"]
             .as_array()
@@ -73,7 +73,7 @@ mod tests {
             ]
         });
 
-        let route = Route::new(&input).unwrap();
+        let route = Route::from_json(&input).unwrap();
 
         assert_eq!(timestamps(&route), vec![500_000, 1_000_000, 1_500_000]);
     }
@@ -82,7 +82,7 @@ mod tests {
     fn errors_when_locations_key_is_missing() {
         let input = json!({ "trip": { "name": "Spain" } });
 
-        let err = Route::new(&input).err().expect("expected an error");
+        let err = Route::from_json(&input).err().expect("expected an error");
 
         assert!(err.to_string().contains("locations"), "got: {err}");
     }
@@ -91,14 +91,14 @@ mod tests {
     fn errors_when_locations_is_not_an_array() {
         let input = json!({ "locations": { "lat": 52.0, "lon": 4.0 } });
 
-        assert!(Route::new(&input).is_err());
+        assert!(Route::from_json(&input).is_err());
     }
 
     #[test]
     fn accepts_an_empty_locations_array() {
         let input = json!({ "locations": [] });
 
-        let route = Route::new(&input).unwrap();
+        let route = Route::from_json(&input).unwrap();
 
         assert_eq!(route.track.points, [] as [gpx::Waypoint; 0]);
     }
@@ -116,7 +116,7 @@ mod tests {
             ]
         });
 
-        let route = Route::new(&input).unwrap();
+        let route = Route::from_json(&input).unwrap();
         let points: Vec<_> = route
             .track
             .points
@@ -145,7 +145,7 @@ mod tests {
             "locations": [{ "lat": 52.37, "lon": 4.89, "time": 1_000_000 }]
         });
 
-        let route = Route::new(&input).unwrap();
+        let route = Route::from_json(&input).unwrap();
 
         let point = route.track.points[0].point();
         assert_eq!(point.x(), 4.89, "longitude should be x");
@@ -161,7 +161,7 @@ mod tests {
             ]
         });
 
-        let route = Route::new(&input).unwrap();
+        let route = Route::from_json(&input).unwrap();
 
         let coords: Vec<(f64, f64)> = route
             .track
@@ -178,7 +178,7 @@ mod tests {
             "locations": [{ "lat": 52.0, "lon": 4.0, "time": 1_000_000 }]
         });
 
-        let route = Route::new(&input).unwrap();
+        let route = Route::from_json(&input).unwrap();
 
         let mut expected = Waypoint::new(Point::new(4.0, 52.0));
         expected.time = Some(
@@ -190,7 +190,7 @@ mod tests {
     }
 
     fn assert_error_contains(input: &serde_json::Value, needle: &str) {
-        let err = Route::new(input).err().expect("expected an error");
+        let err = Route::from_json(input).err().expect("expected an error");
         let message = format!("{err:#}");
         assert!(
             message.contains(needle),
@@ -225,7 +225,7 @@ mod tests {
             "locations": [{ "lat": "52.0", "lon": "4.0", "time": 1_000_000 }]
         });
 
-        assert!(Route::new(&input).is_err());
+        assert!(Route::from_json(&input).is_err());
     }
 
     #[test]
@@ -243,7 +243,7 @@ mod tests {
             "locations": [{ "lat": 52.0, "lon": 4.0, "time": 1e18 }]
         });
 
-        assert!(Route::new(&input).is_err());
+        assert!(Route::from_json(&input).is_err());
     }
 
     #[test]
@@ -255,6 +255,6 @@ mod tests {
             ]
         });
 
-        assert!(Route::new(&input).is_err());
+        assert!(Route::from_json(&input).is_err());
     }
 }
